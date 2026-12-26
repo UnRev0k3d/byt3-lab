@@ -1,0 +1,31 @@
+# Generated test samples, reports, and local state
+samples/generated/
+reports/
+.byt3lab_state.json
+byt3lab.local.json
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# Compiled binaries and build directories (C, C++, ASM, Rust, Pascal)
+*.o
+*.obj
+*.out
+*.elf
+*.exe
+*.so
+*.dll
+*.ppu
+target/
+build/
+
+# Safety guard: NEVER commit malware archives or live samples
+*.7z
+*.zip
+*.rar
+*.tar.gz
+*.infected
+samples/live/

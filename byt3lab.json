@@ -1,0 +1,13 @@
+{
+  "vault_path": "",
+  "plugin_dirs": [
+    "plugins",
+    "workspace"
+  ],
+  "samples_dir": "samples/generated",
+  "drills_dir": "drills",
+  "reports_dir": "reports",
+  "state_file": ".byt3lab_state.json",
+  "default_timeout_sec": 15,
+  "max_output_bytes": 1048576
+}
