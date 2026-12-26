@@ -183,13 +183,15 @@ class Byt3LabTestSuite(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertEqual(run_tool_plugin(temp_root_cfg, "demo_tool", ["--hello"]), 0)
 
-        # If gcc is available, actually build & execute the C analyzer plugin!
-        if shutil.which("gcc"):
-            self.assertEqual(build_plugin(temp_root_cfg, "demo_c"), 0)
-            plugins = {p.name: p for p in discover_plugins(temp_root_cfg)}
-            res = execute_analyzer(temp_root_cfg, plugins["demo_c"], target)
-            self.assertTrue(res.ok, f"C plugin failed: {res.error}")
-            self.assertIn("notes", res.data or {})
+        # Build & execute compiled analyzer plugins when toolchains are installed
+        for lang, compiler in (("c", "gcc"), ("cpp", "g++"), ("rust", "cargo")):
+            if shutil.which(compiler):
+                pname = f"demo_{lang}"
+                self.assertEqual(build_plugin(temp_root_cfg, pname), 0, f"Build failed for {pname}")
+                plugins = {p.name: p for p in discover_plugins(temp_root_cfg)}
+                res = execute_analyzer(temp_root_cfg, plugins[pname], target)
+                self.assertTrue(res.ok, f"{lang} plugin failed: {res.error}")
+                self.assertIn("notes", res.data or {})
 
     def test_drills_load_and_check(self) -> None:
         drills = load_drills(self.cfg)

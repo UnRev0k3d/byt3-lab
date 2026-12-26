@@ -577,7 +577,7 @@ def _plugin_templates(name: str, lang: str, role: str, stage: int) -> dict[str, 
         "role": role,
         "lang": lang,
         "stage": stage,
-        "enabled": True if role == "tool" else True,
+        "enabled": True,
         "description": f"إضافة {name} ({lang})",
         "output_format": "json" if role == "analyzer" else "text",
         "timeout_sec": 15,
@@ -662,7 +662,8 @@ def _plugin_templates(name: str, lang: str, role: str, stage: int) -> dict[str, 
             "    let args: Vec<String> = env::args().collect();\n"
             + (
                 '    if args.len() < 2 { eprintln!("usage: tool <target>"); std::process::exit(2); }\n'
-                f'    println!("{{\\"notes\\": [\\"Rust analyzer {name} ready for {{}}\\"]}}", args[1]);\n'
+                '    let target = args[1].replace(\'\\\\\', "\\\\\\\\").replace(\'"\', "\\\\\\"");\n'
+                '    println!("{{\\"notes\\": [\\"Rust analyzer ' + name + ' ready for {}\\"]}}", target);\n'
                 if role == "analyzer"
                 else f'    println!("[{name}] Rust tool running with {{:?}}", &args[1..]);\n'
             )
