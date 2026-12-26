@@ -375,7 +375,22 @@ def _parse_basic_elf64_meta(blob: bytes) -> dict[str, Any]:
     }
 
 
-def _try_compile_hello(gcc_path: str, flags: list[str]) -> bytes | None:
+def _parse_basic_pe64_meta(blob: bytes) -> dict[str, Any]:
+    lfanew = struct.unpack_from("<I", blob, 0x3C)[0]
+    machine, num_sections = struct.unpack_from("<HH", blob, lfanew + 4)
+    entry_rva = struct.unpack_from("<I", blob, lfanew + 24 + 16)[0]
+    return {
+        "kind": "PE64",
+        "bits": 64,
+        "endian": "little",
+        "machine": machine,
+        "num_sections": num_sections,
+        "e_lfanew": lfanew,
+        "entry": entry_rva,
+    }
+
+
+def _try_compile_hello(compiler_path: str, flags: list[str], out_name: str = "hello") -> bytes | None:
     src = (
         "#include <stdio.h>\n"
         "#define KEY 0x5A\n"
@@ -387,12 +402,12 @@ def _try_compile_hello(gcc_path: str, flags: list[str]) -> bytes | None:
     )
     with tempfile.TemporaryDirectory(prefix="byt3lab_smp_") as tmp:
         c_file = Path(tmp) / "hello.c"
-        out_file = Path(tmp) / "hello"
+        out_file = Path(tmp) / out_name
         c_file.write_text(src, encoding="utf-8")
         proc = subprocess.run(
-            [gcc_path, *flags, str(c_file), "-o", str(out_file)],
+            [compiler_path, *flags, str(c_file), "-o", str(out_file)],
             capture_output=True,
-            timeout=15,
+            timeout=20,
             check=False,
         )
         if proc.returncode != 0 or not out_file.exists():
@@ -486,6 +501,25 @@ def generate_samples(cfg: LabConfig, force: bool = False) -> int:
             "corrupted": False,
         },
     )
+
+    # 4b. safe_pe64_hello.exe (real PE32+ compiled via mingw-w64 when installed)
+    mingw = shutil.which("x86_64-w64-mingw32-gcc")
+    pe_hello_blob = (
+        _try_compile_hello(mingw, ["-O2", "-Wall", "-Wextra"], out_name="hello.exe")
+        if mingw
+        else None
+    )
+    if pe_hello_blob:
+        write_sample(
+            "safe_pe64_hello.exe",
+            pe_hello_blob,
+            {
+                **_parse_basic_pe64_meta(pe_hello_blob),
+                "source": "x86_64-w64-mingw32-gcc -O2",
+                "description": "ملف PE32+ (ويندوز 64-bit) مترجم فعلياً بـ mingw-w64 مع استيرادات DLL حقيقية",
+                "corrupted": False,
+            },
+        )
 
     # 5. broken_truncated_100b.bin
     write_sample(

@@ -97,10 +97,12 @@ def discover_plugins(cfg: LabConfig) -> list[PluginSpec]:
 
 
 def _resolve_command(plugin: PluginSpec, target: Path | None = None) -> list[str]:
+    exe_ext = ".exe" if platform.system().lower() == "windows" else ""
     mapping = {
         "{python}": sys.executable,
         "{plugin_dir}": str(plugin.directory.resolve()),
         "{target}": str(target.resolve()) if target else "",
+        "{exe}": exe_ext,
     }
     resolved: list[str] = []
     for part in plugin.command:
@@ -655,7 +657,7 @@ def _plugin_templates(name: str, lang: str, role: str, stage: int) -> dict[str, 
             )
 
     elif lang == "c":
-        manifest["command"] = [f"./{name}", "{target}"] if role == "analyzer" else [f"./{name}"]
+        manifest["command"] = [f"./{name}{{exe}}", "{target}"] if role == "analyzer" else [f"./{name}{{exe}}"]
         manifest["build"] = ["gcc", "-Wall", "-Wextra", "-O2", "main.c", "-o", name]
         files["main.c"] = (
             "#include <stdio.h>\n\n"
@@ -675,7 +677,7 @@ def _plugin_templates(name: str, lang: str, role: str, stage: int) -> dict[str, 
         )
 
     elif lang == "cpp":
-        manifest["command"] = [f"./{name}", "{target}"] if role == "analyzer" else [f"./{name}"]
+        manifest["command"] = [f"./{name}{{exe}}", "{target}"] if role == "analyzer" else [f"./{name}{{exe}}"]
         manifest["build"] = ["g++", "-std=c++20", "-Wall", "-Wextra", "-O2", "main.cpp", "-o", name]
         files["main.cpp"] = (
             "#include <filesystem>\n#include <iostream>\n\n"
@@ -693,7 +695,7 @@ def _plugin_templates(name: str, lang: str, role: str, stage: int) -> dict[str, 
         )
 
     elif lang == "rust":
-        manifest["command"] = [f"./target/release/{name}", "{target}"] if role == "analyzer" else [f"./target/release/{name}"]
+        manifest["command"] = [f"./target/release/{name}{{exe}}", "{target}"] if role == "analyzer" else [f"./target/release/{name}{{exe}}"]
         manifest["build"] = ["cargo", "build", "--release"]
         files["Cargo.toml"] = (
             f'[package]\nname = "{name.replace("-", "_")}"\nversion = "0.1.0"\nedition = "2021"\n\n'
@@ -736,7 +738,7 @@ def _plugin_templates(name: str, lang: str, role: str, stage: int) -> dict[str, 
         )
 
     elif lang == "pascal":
-        manifest["command"] = [f"./{name}", "{target}"] if role == "analyzer" else [f"./{name}"]
+        manifest["command"] = [f"./{name}{{exe}}", "{target}"] if role == "analyzer" else [f"./{name}{{exe}}"]
         manifest["build"] = ["fpc", "-O2", f"-o{name}", "main.pas"]
         files["main.pas"] = (
             f"program {name.replace('-', '_')};\n"

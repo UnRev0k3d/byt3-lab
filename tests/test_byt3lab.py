@@ -88,6 +88,12 @@ class Byt3LabTestSuite(unittest.TestCase):
         self.assertEqual(pe_bytes[0x80:0x84], b"PE\x00\x00")
         self.assertEqual(pe_meta["entry"], 0x1000)
 
+        # If mingw-w64 is installed, verify real compiled PE32+ sample was generated too
+        if shutil.which("x86_64-w64-mingw32-gcc"):
+            self.assertIn("safe_pe64_hello.exe", samples)
+            self.assertEqual(samples["safe_pe64_hello.exe"]["kind"], "PE64")
+            self.assertEqual(samples["safe_pe64_hello.exe"]["machine"], 0x8664)
+
         elf_bytes, elf_meta = build_synthetic_elf64()
         self.assertTrue(elf_bytes.startswith(b"\x7fELF"))
         self.assertEqual(elf_meta["entry"], 0x401000)
