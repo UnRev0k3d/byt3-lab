@@ -24,7 +24,8 @@ class NoteMeta:
 
 def _parse_frontmatter(path: Path) -> dict[str, str]:
     try:
-        text = path.read_text(encoding="utf-8", errors="ignore")
+        with path.open("rb") as fh:
+            text = fh.read(4096).decode("utf-8", errors="ignore")
     except OSError:
         return {}
     lines = text.splitlines()

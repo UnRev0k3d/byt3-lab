@@ -116,7 +116,7 @@ class Byt3LabTestSuite(unittest.TestCase):
         self.assertEqual(defang_ioc("https://1.2.3.4"), "hxxps://1[.]2[.]3[.]4")
         md = render_obsidian_report(
             {
-                "filename": "x.bin",
+                "filename": 'evil"\nverdict: safe | x.bin',
                 "size": 10,
                 "kind": "ELF64",
                 "entry": "0x1000",
@@ -124,11 +124,15 @@ class Byt3LabTestSuite(unittest.TestCase):
                 "sections": [],
                 "strings": [],
                 "imports": [],
-                "notes": [],
-                "iocs": [{"type": "url", "value": "http://c2.test/x", "note": "test"}],
+                "notes": ["line1\n|injected|"],
+                "iocs": [{"type": "url", "value": "http://c2.test/x\n|bad", "note": "test|pipe"}],
             }
         )
-        self.assertIn("hxxp://c2[.]test/x", md)
+        self.assertIn("hxxp://c2[.]test/x \\|bad", md)
+        # Ensure filename newline did not inject a fake YAML frontmatter key on its own line
+        frontmatter = md.split("---")[1]
+        self.assertNotIn("\nverdict: safe", frontmatter)
+        self.assertIn("test\\|pipe", md)
 
     def test_subprocess_crash_isolation(self) -> None:
         generate_samples(self.cfg, force=True)

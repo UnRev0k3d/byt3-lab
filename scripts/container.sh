@@ -48,19 +48,21 @@ if [[ -n "${BYT3LAB_VAULT:-}" && -d "$BYT3LAB_VAULT" ]]; then
   MOUNT_ARGS+=(-v "$BYT3LAB_VAULT:/vault:ro,Z" -e "BYT3LAB_VAULT=/vault")
 fi
 
+SEC_ARGS=(--security-opt=no-new-privileges)
+
 case "$ACTION" in
   build)
     exec "$RUNTIME" build -t "$IMAGE_NAME" -f "$LAB_DIR/Containerfile" "$LAB_DIR"
     ;;
   shell)
-    exec "$RUNTIME" run --rm -it "${MOUNT_ARGS[@]}" -w /workspace/byt3-lab "$IMAGE_NAME"
+    exec "$RUNTIME" run --rm -it "${SEC_ARGS[@]}" "${MOUNT_ARGS[@]}" -w /workspace/byt3-lab "$IMAGE_NAME"
     ;;
   run)
     if [[ $# -lt 1 ]]; then
       echo "خطأ: حدد الأمر المراد تشغيله بعد run" >&2
       exit 2
     fi
-    exec "$RUNTIME" run --rm -i "${MOUNT_ARGS[@]}" -w /workspace/byt3-lab "$IMAGE_NAME" -c "$*"
+    exec "$RUNTIME" run --rm -i "${SEC_ARGS[@]}" "${MOUNT_ARGS[@]}" -w /workspace/byt3-lab --entrypoint "" "$IMAGE_NAME" "$@"
     ;;
   *)
     usage >&2

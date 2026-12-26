@@ -7,6 +7,7 @@ import hashlib
 import json
 import platform
 import re
+import stat
 import subprocess
 import sys
 from dataclasses import asdict, dataclass
@@ -229,21 +230,42 @@ def execute_analyzer(cfg: LabConfig, plugin: PluginSpec, target: Path) -> Plugin
 
 
 def defang_ioc(value: str) -> str:
-    """Defang URLs/domains/IPs for safe inclusion in Obsidian reports."""
-    out = re.sub(r"^https://", "hxxps://", value, flags=re.IGNORECASE)
+    """Defang URLs/domains/IPs and strip control/table-breaking chars for Obsidian."""
+    cleaned = re.sub(r"[\r\n\t]+", " ", value).replace("|", "\\|").replace("`", "").strip()
+    out = re.sub(r"^https://", "hxxps://", cleaned, flags=re.IGNORECASE)
     out = re.sub(r"^http://", "hxxp://", out, flags=re.IGNORECASE)
     return out.replace(".", "[.]")
 
 
+def _sanitize_yaml_str(value: str) -> str:
+    return re.sub(r"[\r\n]+", " ", value).replace("\\", "\\\\").replace('"', '\\"').strip()
+
+
+def _sanitize_md_cell(value: str) -> str:
+    return re.sub(r"[\r\n]+", " ", value).replace("|", "\\|").replace("`", "'").strip()
+
+
+def _stream_file_identity(target: Path) -> tuple[int, str, str]:
+    md5 = hashlib.md5()
+    sha256 = hashlib.sha256()
+    size = 0
+    with target.open("rb") as fh:
+        while chunk := fh.read(65536):
+            size += len(chunk)
+            md5.update(chunk)
+            sha256.update(chunk)
+    return size, md5.hexdigest(), sha256.hexdigest()
+
+
 def aggregate_results(target: Path, results: list[PluginRunResult]) -> dict[str, Any]:
-    raw_bytes = target.read_bytes()
+    size, md5_hex, sha256_hex = _stream_file_identity(target)
     merged: dict[str, Any] = {
         "target": str(target),
         "filename": target.name,
-        "size": len(raw_bytes),
+        "size": size,
         "hashes": {
-            "md5": hashlib.md5(raw_bytes).hexdigest(),
-            "sha256": hashlib.sha256(raw_bytes).hexdigest(),
+            "md5": md5_hex,
+            "sha256": sha256_hex,
         },
         "kind": "unknown",
         "entry": None,
@@ -288,8 +310,12 @@ def aggregate_results(target: Path, results: list[PluginRunResult]) -> dict[str,
 
 def render_obsidian_report(agg: dict[str, Any]) -> str:
     today = dt.date.today().isoformat()
-    sha256 = agg["hashes"].get("sha256", "")
-    md5 = agg["hashes"].get("md5", "")
+    safe_yaml_name = _sanitize_yaml_str(str(agg.get("filename", "unknown")))
+    safe_md_name = _sanitize_md_cell(str(agg.get("filename", "unknown")))
+    sha256 = _sanitize_yaml_str(str(agg["hashes"].get("sha256", "")))
+    md5 = _sanitize_md_cell(str(agg["hashes"].get("md5", "")))
+    kind_md = _sanitize_md_cell(str(agg.get("kind", "unknown")))
+    entry_md = _sanitize_md_cell(str(agg.get("entry", "-")))
     notes = agg.get("notes") or []
     sections = agg.get("sections") or []
     imports = agg.get("imports") or []
@@ -301,34 +327,36 @@ def render_obsidian_report(agg: dict[str, Any]) -> str:
         if isinstance(s, dict):
             ent = s.get("entropy", "-")
             sec_lines.append(
-                f"  - `{s.get('name', '?')}` | offset=`{s.get('offset', '-')}` "
-                f"| size=`{s.get('size', '-')}` | flags=`{s.get('flags', '-')}` | entropy=`{ent}`"
+                f"  - `{_sanitize_md_cell(str(s.get('name', '?')))}` | offset=`{s.get('offset', '-')}` "
+                f"| size=`{s.get('size', '-')}` | flags=`{_sanitize_md_cell(str(s.get('flags', '-')))}` | entropy=`{ent}`"
             )
 
     str_preview = []
     for item in strings[:15]:
         if isinstance(item, dict):
-            str_preview.append(f"`{item.get('value', '')}` ({item.get('encoding', 'ascii')})")
+            val = _sanitize_md_cell(str(item.get("value", "")))
+            enc = _sanitize_md_cell(str(item.get("encoding", "ascii")))
+            str_preview.append(f"`{val}` ({enc})")
         else:
-            str_preview.append(f"`{item}`")
+            str_preview.append(f"`{_sanitize_md_cell(str(item))}`")
 
     ioc_rows = []
     for ioc in iocs:
         if isinstance(ioc, dict):
-            t = str(ioc.get("type", "indicator"))
+            t = _sanitize_md_cell(str(ioc.get("type", "indicator")))
             v = defang_ioc(str(ioc.get("value", "")))
-            n = str(ioc.get("note", ""))
+            n = _sanitize_md_cell(str(ioc.get("note", "")))
             ioc_rows.append(f"| {t} | `{v}` | {n} |")
     if not ioc_rows:
         ioc_rows.append("| | | |")
 
-    notes_md = "\n".join(f"- {n}" for n in notes) if notes else "- لا توجد ملاحظات آلية بعد."
+    notes_md = "\n".join(f"- {_sanitize_md_cell(str(n))}" for n in notes) if notes else "- لا توجد ملاحظات آلية بعد."
     sections_md = "\n".join(sec_lines) if sec_lines else "  - لم تُستخرج أقسام بعد."
-    imports_md = ", ".join(f"`{i}`" for i in imports[:20]) if imports else "لم تُستخرج بعد."
+    imports_md = ", ".join(f"`{_sanitize_md_cell(str(i))}`" for i in imports[:20]) if imports else "لم تُستخرج بعد."
     strings_md = ", ".join(str_preview) if str_preview else "لم تُستخرج بعد."
 
     return f"""---
-title: "تحليل {agg['filename']}"
+title: "تحليل {safe_yaml_name}"
 type: analysis
 tags: [type/analysis, tool/byt3-lab]
 sha256: "{sha256}"
@@ -336,7 +364,7 @@ verdict: قيد التحليل
 created: {today}
 ---
 
-# 🔬 تحليل: {agg['filename']}
+# 🔬 تحليل: {safe_md_name}
 
 > [!abstract] الخلاصة (تُكتب أخيراً)
 > ما هي؟ ماذا تفعل؟ كيف تُكتشف؟
@@ -347,8 +375,8 @@ created: {today}
 |---|---|
 | SHA-256 | `{sha256}` |
 | MD5 | `{md5}` |
-| النوع والمعمارية | `{agg.get('kind', 'unknown')}` |
-| نقطة البداية | `{agg.get('entry', '-')}` |
+| النوع والمعمارية | `{kind_md}` |
+| نقطة البداية | `{entry_md}` |
 | الحجم | `{agg.get('size', 0)}` بايت |
 | المصدر وتاريخ الحصول عليها | {today} (تقرير أولي عبر `byt3-lab`) |
 
@@ -398,8 +426,15 @@ def run_analyze(
     as_json: bool = False,
     obsidian_report: Path | None = None,
 ) -> int:
-    if not target.exists() or not target.is_file():
+    if not target.exists():
         print(f"خطأ: الملف غير موجود: {target}", file=sys.stderr)
+        return 2
+    try:
+        if not stat.S_ISREG(target.stat().st_mode):
+            print(f"خطأ: الهدف ليس ملفاً عادياً: {target}", file=sys.stderr)
+            return 2
+    except OSError as exc:
+        print(f"خطأ في قراءة خصائص الملف: {exc}", file=sys.stderr)
         return 2
 
     all_plugins = [p for p in discover_plugins(cfg) if p.role == "analyzer"]
@@ -627,7 +662,12 @@ def _plugin_templates(name: str, lang: str, role: str, stage: int) -> dict[str, 
             "int main(int argc, char **argv) {\n"
             + (
                 '    if (argc < 2) { fprintf(stderr, "usage: tool <target>\\n"); return 2; }\n'
-                f'    printf("{{\\"notes\\": [\\"C analyzer {name} ready for %s\\"]}}\\n", argv[1]);\n'
+                '    FILE *f = fopen(argv[1], "rb");\n'
+                '    if (!f) { fprintf(stderr, "cannot open target\\n"); return 2; }\n'
+                "    fseek(f, 0, SEEK_END);\n"
+                "    long sz = ftell(f);\n"
+                "    fclose(f);\n"
+                f'    printf("{{\\"notes\\": [\\"C analyzer {name} read %ld bytes\\"]}}\\n", sz);\n'
                 if role == "analyzer"
                 else f'    printf("[{name}] C tool running (argc=%d)\\n", argc);\n'
             )
@@ -638,11 +678,14 @@ def _plugin_templates(name: str, lang: str, role: str, stage: int) -> dict[str, 
         manifest["command"] = [f"./{name}", "{target}"] if role == "analyzer" else [f"./{name}"]
         manifest["build"] = ["g++", "-std=c++20", "-Wall", "-Wextra", "-O2", "main.cpp", "-o", name]
         files["main.cpp"] = (
-            "#include <iostream>\n\n"
+            "#include <filesystem>\n#include <iostream>\n\n"
             "int main(int argc, char** argv) {\n"
             + (
                 '    if (argc < 2) { std::cerr << "usage: tool <target>\\n"; return 2; }\n'
-                f'    std::cout << "{{\\"notes\\": [\\"C++ analyzer {name} ready for " << argv[1] << "\\"]}}\\n";\n'
+                "    std::error_code ec;\n"
+                "    auto sz = std::filesystem::file_size(argv[1], ec);\n"
+                '    if (ec) { std::cerr << "cannot stat target\\n"; return 2; }\n'
+                f'    std::cout << "{{\\"notes\\": [\\"C++ analyzer {name} read " << sz << " bytes\\"]}}\\n";\n'
                 if role == "analyzer"
                 else f'    std::cout << "[{name}] C++ tool running (argc=" << argc << ")\\n";\n'
             )

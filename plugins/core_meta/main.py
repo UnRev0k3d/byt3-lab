@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import stat
 import sys
 from pathlib import Path
 
@@ -25,6 +26,13 @@ def main() -> int:
         return 2
 
     target = Path(sys.argv[1])
+    try:
+        if not target.exists() or not stat.S_ISREG(target.stat().st_mode):
+            print(f"error: not a regular file: {target}", file=sys.stderr)
+            return 2
+    except OSError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
     md5 = hashlib.md5()
     sha256 = hashlib.sha256()
     size = 0
