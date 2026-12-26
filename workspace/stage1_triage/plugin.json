@@ -1,0 +1,13 @@
+{
+  "name": "stage1_triage",
+  "version": "0.1.0",
+  "role": "analyzer",
+  "lang": "python",
+  "stage": 1,
+  "enabled": false,
+  "description": "مشروع المرحلة 1: أداة فرز العينات الثابت (تُفعَّل بعد نجاح byt3lab verify triage)",
+  "command": ["{python}", "triage.py", "{target}", "--json"],
+  "output_format": "json",
+  "timeout_sec": 15,
+  "platforms": ["linux", "windows", "macos"]
+}

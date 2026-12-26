@@ -1,0 +1,13 @@
+{
+  "name": "core_meta",
+  "version": "0.1.0",
+  "role": "analyzer",
+  "lang": "python",
+  "stage": 0,
+  "enabled": true,
+  "description": "إضافة مرجعية أساسية: الحجم والبصمات (MD5/SHA-256) وأول البايتات",
+  "command": ["{python}", "main.py", "{target}"],
+  "output_format": "json",
+  "timeout_sec": 10,
+  "platforms": ["linux", "windows", "macos"]
+}

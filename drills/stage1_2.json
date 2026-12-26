@@ -1,0 +1,86 @@
+{
+  "title": "تمارين المراحل 1 و2 (توقّع ← شغّل ← قارن)",
+  "note": "يمكنك إضافة ملفات JSON جديدة داخل مجلد drills/ من سجل ما فاجأك وسيقرؤها المختبر تلقائياً.",
+  "drills": [
+    {
+      "id": "s1_endian_unpack",
+      "stage": 1,
+      "topic": "struct / Endianness",
+      "prompt": "ما الناتج بالنظام الست عشري لتعبير: hex(struct.unpack('<I', b'\\x78\\x56\\x34\\x12')[0]) ؟",
+      "answers": ["0x12345678", "12345678"],
+      "explanation": "الرمز '<' يعني little-endian: البايت الأقل أهمية (0x78) يأتي أولاً في الذاكرة والملف، فيُعاد ترتيبه إلى 0x12345678."
+    },
+    {
+      "id": "s1_bytes_index",
+      "stage": 1,
+      "topic": "bytes indexing",
+      "prompt": "هل التعبير b'MZ'[0] == b'M' في Python يساوي True أم False؟",
+      "answers": ["false", "خطأ", "لا"],
+      "explanation": "فهرسة bytes مثل b'MZ'[0] تعيد عدداً صحيحاً (77)، بينما الشريحة b'MZ'[0:1] تعيد b'M'. هذا من أشهر أخطاء قراءة الترويسات."
+    },
+    {
+      "id": "s1_struct_padding",
+      "stage": 1,
+      "topic": "struct padding",
+      "prompt": "كم عدد البايتات التي يعيدها struct.calcsize('<BIH') (بلا حشو)؟",
+      "answers": ["7"],
+      "explanation": "مع '<' لا يوجد padding: B=1 + I=4 + H=2 = 7 بايتات. بدون '<' قد يضيف الوضع الأصلي '@' حشواً فتصبح 10 أو 12."
+    },
+    {
+      "id": "s1_signed_u32",
+      "stage": 1,
+      "topic": "Two's complement",
+      "prompt": "إذا رأيت القيمة 0xfffffff6 في disassembly كعدد 32-bit بإشارة (signed int32)، فما قيمتها العشرية؟",
+      "answers": ["-10"],
+      "explanation": "في تمثيل المتمم الثنائي 32-bit: 0x100000000 - 0xfffffff6 = 10، إذن القيمة بإشارة هي -10."
+    },
+    {
+      "id": "s1_xor_entropy",
+      "stage": 1,
+      "topic": "Entropy",
+      "prompt": "نص إنجليزي إنتروبيته 4.34؛ إذا طبّقنا عليه XOR بمفتاح من بايت واحد (0x5A)، هل ترتفع الإنتروبيا أم تنخفض أم تبقى ثابتة؟",
+      "answers": ["تبقى ثابتة", "ثابتة", "same", "unchanged", "لا تتغير"],
+      "explanation": "مفتاح XOR من بايت واحد هو تبديل تقابلي (bijection) لقيم البايتات، فلا يغيّر تكرارها النسبي وبالتالي تبقى الإنتروبيا 4.34 تماماً!"
+    },
+    {
+      "id": "s1_pe_lfanew",
+      "stage": 1,
+      "topic": "PE Header",
+      "prompt": "عند أي إزاحة (offset بالنظام الست عشري) في ترويسة DOS يوجد الحقل e_lfanew الذي يشير إلى توقيع PE\\0\\0؟",
+      "answers": ["0x3c", "3c", "60"],
+      "explanation": "الحقل e_lfanew (حجمه 4 بايتات little-endian) يقع دائماً عند الإزاحة 0x3C (60 عشرياً) من بداية ملف PE."
+    },
+    {
+      "id": "s1_rva_to_offset",
+      "stage": 1,
+      "topic": "RVA to File Offset",
+      "prompt": "نقطة البداية RVA=0x13f0 داخل قسم .text يبدأ عند RVA=0x1000 و FileOffset=0x600. ما إزاحة نقطة البداية داخل الملف (بالست عشري)؟",
+      "answers": ["0x9f0", "9f0"],
+      "explanation": "الإزاحة داخل القسم = 0x13f0 - 0x1000 = 0x3f0، ثم نضيف FileOffset: 0x600 + 0x3f0 = 0x9f0."
+    },
+    {
+      "id": "s2_define_preprocess",
+      "stage": 2,
+      "topic": "C Toolchain",
+      "prompt": "في أي مرحلة من مراحل gcc الأربع يختفي اسم الثابت المعرّف بـ #define KEY 0x5A نهائياً؟ (preprocessor / compiler / assembler / linker)",
+      "answers": ["preprocessor", "المعالج القبلي", "1", "الاولى", "الأولى"],
+      "explanation": "المعالج القبلي (gcc -E) يستبدل KEY بـ 0x5A نصياً قبل أن يرى المترجم الكود أصلاً، لذلك لا تجد أسماء #define في العينات."
+    },
+    {
+      "id": "s2_nm_static",
+      "stage": 2,
+      "topic": "ELF Symbols",
+      "prompt": "في مخرجات nm على ملف كائني (.o)، ما الفرق بين الحرف T والحرف t؟ أيهما يدل على دالة static محلية للملف؟",
+      "answers": ["t", "الصغير"],
+      "explanation": "الحرف الصغير 't' يعني رمزاً محلياً (local/static) غير مرئي لباقي الملفات الكائنية، أما 'T' الكبير فرمز عام (global)."
+    },
+    {
+      "id": "s2_stripped_dynsym",
+      "stage": 2,
+      "topic": "Stripped Binaries",
+      "prompt": "لماذا تبقى أسماء دوال مثل printf ظاهرة حتى بعد تجريد ملف ELF مرتبط ديناميكياً بالعلم -s؟ اذكر اسم القسم أو السبب باختصار.",
+      "answers": [".dynsym", "dynsym", "الربط الديناميكي", "المحمّل", "loader", "dynamic"],
+      "explanation": "لأن المحمّل (dynamic loader) يحتاج أسماء الدوال المستوردة في جدول .dynsym لإيجادها في libc عند التشغيل، فلا يستطيع -s حذفها."
+    }
+  ]
+}

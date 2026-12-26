@@ -18,33 +18,18 @@
 
 ## خارطة التنفيذ المرحلية
 
-### المرحلة 0 — التأسيس والتوثيق وGit/GitHub
+### المرحلة 0 — التأسيس والتوثيق وGit/GitHub (منجزة)
 - [x] إنشاء الهيكل النظيف لمشروع `byt3-lab`
 - [x] كتابة التوثيق المعماري ومواصفة الإضافات ودليل النقل والأمان
 - [x] تهيئة `.gitignore` مع حماية تمنع رفع أرشيفات العينات
-- [ ] تهيئة مستودع Git المحلي وربطه بمستودع GitHub خاص (`UnRev0k3d/byt3-lab`)
+- [x] تهيئة مستودع Git المحلي وربطه بمستودع GitHub خاص (`UnRev0k3d/byt3-lab`)
 
-### المرحلة 1 — النواة والمختبر العملي للمرحلة الأولى (التنفيذ الفوري التالي)
-1. **النواة وفاحص البيئة (`core/config.py`, `core/doctor.py`, `core/vault.py`, `core/cli.py`):**
-   - إعدادات محمولة تدعم `~` و`BYT3LAB_VAULT` وملف التخصيص المحلي `byt3lab.local.json`.
-   - فحص المترجمات والأدوات حسب المراحل مع أوامر تثبيت لمختلف توزيعات لينكس.
-   - قراءة التقدم من خزنة `my-vault` للقراءة فقط (Read-only).
-2. **محرك الإضافات الثنائي وتصدير التقارير (`core/plugin_engine.py` + `plugins/core_meta/`):**
-   - اكتشاف تلقائي للإضافات من `plugins/` و`workspace/`.
-   - تشغيل آمن عبر `subprocess` لكل من `analyzer` و`tool` مع دعم أمر البناء `build`.
-   - مولّد إضافات `new-plugin` بست لغات (`python`, `c`, `cpp`, `rust`, `asm`, `pascal`).
-   - تصدير تقرير Markdown متوافق مع `05 - قالب تحليل عينة.md` مع تعطيل تلقائي للمؤشرات (IOC defanging).
-   - إضافة مرجعية خفيفة (`core_meta`) لحساب الحجم والبصمات والـ magic bytes دون حرق مشروع المرحلة 1.
-3. **مولّد العينات الاختبارية الآمنة (`core/sample_factory.py`):**
-   - توليد ELF64 سليم ومجرّد (`-O2 -s`)، وعينة ELF64 تحوي XOR وUTF-16LE وبيانات عالية الإنتروبيا وOverlay.
-   - توليد ملف PE32+ (64-bit) صالح برمجياً ببايثون الصرفة للعمل على لينكس حتى بدون `mingw-w64`.
-   - توليد عينات تالفة عمداً (فارغة، مقطوعة عند 100 بايت، و`e_lfanew` خارج حدود الملف) لاختبار المتانة.
-4. **التمارين ومُتحقّق المرحلة 1 (`drills/stage1_2.json`, `core/drills.py`, `core/verifiers.py`, `workspace/stage1_triage/`):**
-   - أسئلة JSON خارجية قابلة للتعديل والإضافة من *"سجل ما فاجأني"*.
-   - مُتحقّق سلوكي مرن لمشروع فرز العينات الثابت (`م1` إلى `م6`) يتحقق عبر JSON contract دون فرض أسماء دوال داخلية.
-   - هيكل مشروع `workspace/stage1_triage/` جاهز للبدء والتفعيل كإضافة فور نجاحه.
-5. **النقل والاختبارات (`scripts/setup-native.sh`, `Containerfile`, `distrobox.ini`, `scripts/container.sh`, `byt3lab.cmd`, `tests/test_byt3lab.py`):**
-   - تشغيل Native كامل + خيار Container/Distrobox عند الحاجة + اختبارات آلية تغطي كامل النواة.
+### المرحلة 1 — النواة والمختبر العملي للمرحلة الأولى (منجزة)
+1. [x] **النواة وفاحص البيئة (`core/config.py`, `core/doctor.py`, `core/vault.py`, `core/cli.py`)**
+2. [x] **محرك الإضافات الثنائي وتصدير التقارير (`core/plugin_engine.py` + `plugins/core_meta/`)**
+3. [x] **مولّد العينات الاختبارية الآمنة (`core/sample_factory.py`)**
+4. [x] **التمارين ومُتحقّق المرحلة 1 (`drills/stage1_2.json`, `core/drills.py`, `core/verifiers.py`, `workspace/stage1_triage/`)**
+5. [x] **النقل والاختبارات (`scripts/setup-native.sh`, `Containerfile`, `distrobox.ini`, `scripts/container.sh`, `byt3lab.cmd`, `tests/test_byt3lab.py`)**
 
 ---
 
