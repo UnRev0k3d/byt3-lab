@@ -18,7 +18,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--vault", default=None, help="تحديد مسار خزنة my-vault لهذا التشغيل")
     parser.add_argument("--timeout", type=int, default=None, help="مهلة تشغيل الإضافات بالثواني")
 
-    sub = parser.add_subparsers(dest="command", required=True)
+    sub = parser.add_subparsers(dest="command", required=False)
+
+    # menu (interactive dashboard)
+    sub.add_parser("menu", help="فتح القائمة التفاعلية (تُفتح تلقائياً عند تشغيل byt3lab بدون معاملات)")
 
     # doctor
     p_doc = sub.add_parser("doctor", help="فحص المترجمات والأدوات المثبتة على النظام")
@@ -34,6 +37,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_smp_build = smp_sub.add_parser("build", help="توليد/إعادة توليد جميع عينات الاختبار الآمنة")
     p_smp_build.add_argument("--force", action="store_true", help="إعادة التوليد حتى لو كانت موجودة")
     smp_sub.add_parser("list", help="عرض العينات المولّدة وبياناتها المرجعية")
+    p_smp_brief = smp_sub.add_parser("brief", help="عرض مهام وأهداف المستويات الواقعية (بدون حرق الحل)")
+    p_smp_brief.add_argument("level", nargs="?", default=None, help="اسم المستوى مثل lvl1..lvl5 (اختياري)")
     smp_sub.add_parser("clean", help="حذف العينات المولّدة")
 
     # drill
@@ -43,8 +48,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_drl.add_argument("--list", action="store_true", help="عرض قائمة التمارين المتاحة دون تشغيل تفاعلي")
 
     # verify
-    p_ver = sub.add_parser("verify", help="التحقق التلقائي من مشاريعك مقابل معايير العبور")
-    p_ver.add_argument("project", nargs="?", default="list", help="اسم المشروع (مثل triage) أو list")
+    p_ver = sub.add_parser("verify", help="التحقق التلقائي من مشاريعك أو حلول المستويات الواقعية")
+    p_ver.add_argument("project", nargs="?", default="list", help="اسم المشروع (triage) أو challenge أو list")
+    p_ver.add_argument("extra", nargs="*", help="معاملات إضافية عند استخدام verify challenge <lvl> <answer>")
     p_ver.add_argument("--target", default=None, help="مسار مخصص للسكربت/الأداة المراد اختبارها")
     p_ver.add_argument("--json", action="store_true", help="إخراج نتائج التحقق بصيغة JSON")
 
@@ -102,6 +108,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     cfg = load_config(vault_override=args.vault, timeout_override=args.timeout)
 
+    if not args.command or args.command == "menu":
+        from core.interactive import run_interactive_menu
+        return run_interactive_menu(cfg)
+
     if args.command == "doctor":
         from core.doctor import render_doctor_report
         return render_doctor_report(cfg, as_json=args.json)
@@ -111,11 +121,13 @@ def main(argv: list[str] | None = None) -> int:
         return render_status(cfg, as_json=args.json)
 
     if args.command == "samples":
-        from core.sample_factory import clean_samples, generate_samples, list_samples
+        from core.sample_factory import clean_samples, generate_samples, list_samples, show_brief
         if args.samples_action == "build":
             return generate_samples(cfg, force=args.force)
         if args.samples_action == "list":
             return list_samples(cfg)
+        if args.samples_action == "brief":
+            return show_brief(cfg, level=args.level)
         return clean_samples(cfg)
 
     if args.command == "drill":
@@ -125,9 +137,14 @@ def main(argv: list[str] | None = None) -> int:
         return run_drill_session(cfg, stage=args.stage, count=args.count)
 
     if args.command == "verify":
-        from core.verifiers import list_verifiers, run_verifier
+        from core.verifiers import list_verifiers, run_verifier, verify_challenge_answer
         if args.project == "list":
             return list_verifiers()
+        if args.project == "challenge":
+            if len(args.extra) < 2:
+                print("الاستخدام: ./byt3lab verify challenge <lvl1|lvl2|lvl3|lvl4|lvl5> <answer>")
+                return 2
+            return verify_challenge_answer(cfg, args.extra[0], " ".join(args.extra[1:]))
         target = Path(args.target).expanduser() if args.target else None
         return run_verifier(cfg, args.project, target_override=target, as_json=args.json)
 

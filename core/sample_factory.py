@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from core.config import LabConfig
+from core.realistic_samples import build_realistic_suite
 
 
 def shannon_entropy(data: bytes) -> float:
@@ -570,10 +571,21 @@ def generate_samples(cfg: LabConfig, force: bool = False) -> int:
         },
     )
 
+    # 9. 5-Level Realistic Malware-Analysis Suite (ELF64 + PE64 stripped)
+    realistic_artifacts, realistic_levels = build_realistic_suite()
+    for fname, blob, info in realistic_artifacts:
+        extra_meta = (
+            _parse_basic_elf64_meta(blob)
+            if info["kind"] == "ELF64"
+            else _parse_basic_pe64_meta(blob)
+        )
+        write_sample(fname, blob, {**extra_meta, **info})
+    manifest["levels"] = realistic_levels
+
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"تم توليد {len(manifest['samples'])} عينة اختبارية آمنة في: {out_dir}")
+    print(f"تم توليد {len(manifest['samples'])} عينة اختبارية آمنة (منها 5 مستويات واقعية ELF64/PE64) في: {out_dir}")
     for fname, meta in manifest["samples"].items():
-        print(f"  - {fname:<28} ({meta['size']:>6} bytes) [{meta['kind']}] — {meta['description']}")
+        print(f"  - {fname:<32} ({meta['size']:>7} bytes) [{meta['kind']}] — {meta['description']}")
     return 0
 
 
@@ -591,11 +603,48 @@ def list_samples(cfg: LabConfig) -> int:
         print("لم تُولّد العينات بعد. شغّل: ./byt3lab samples build")
         return 0
     print(f"=== العينات الاختبارية الآمنة ({cfg.samples_dir}) ===")
-    print(f"{'الملف':<28} {'الحجم':<8} {'النوع':<9} {'SHA-256 (أول 12)'}")
-    print("-" * 70)
+    print(f"{'الملف':<32} {'الحجم':<9} {'النوع':<9} {'المستوى':<8} {'SHA-256 (أول 12)'}")
+    print("-" * 78)
     for fname, meta in samples.items():
         sha = meta.get("hashes", {}).get("sha256", "")[:12]
-        print(f"{fname:<28} {meta.get('size', 0):<8} {meta.get('kind', '?'):<9} {sha}")
+        lvl = str(meta.get("level", "-"))
+        print(f"{fname:<32} {meta.get('size', 0):<9} {meta.get('kind', '?'):<9} {lvl:<8} {sha}")
+    if manifest.get("levels"):
+        print("\nلعرض مهام وأهداف المستويات الواقعية (بدون حرق الحل): ./byt3lab samples brief")
+    return 0
+
+
+def show_brief(cfg: LabConfig, level: str | None = None) -> int:
+    manifest = load_samples_manifest(cfg)
+    levels = manifest.get("levels", {})
+    if not levels:
+        print("لم تُولّد المستويات الواقعية بعد. شغّل أولاً: ./byt3lab samples build --force")
+        return 1
+
+    if level:
+        key = level.strip().lower()
+        if key.isdigit():
+            key = f"lvl{key}"
+        if key not in levels:
+            print(f"خطأ: المستوى غير موجود: {level}. المتاح: {', '.join(levels.keys())}")
+            return 2
+        selected = [levels[key]]
+    else:
+        selected = list(levels.values())
+
+    print("=== مهام المستويات الواقعية في byt3-lab (بدون حرق الحلول) ===")
+    for item in selected:
+        print("\n" + "-" * 72)
+        print(f"[{item['level']}] {item['title']}  ({item['difficulty']})")
+        print(f"  الملفات : {', '.join(item['files']) or 'غير مترجم (تأكد من gcc/mingw-w64)'}")
+        print(f"  الأدوات : {', '.join(item['tools'])}")
+        print("  التقنيات:")
+        for t in item["techniques"]:
+            print(f"    - {t}")
+        print(f"  المهمة  : {item['mission']}")
+        print(f"  المطلوب : {item['answer_hint']}")
+        print(f"  ملاحظة  : {item['runnable_note']}")
+        print(f"  للتحقق  : ./byt3lab verify challenge {item['level']} <YOUR_FLAG>")
     return 0
 
 

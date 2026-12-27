@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import subprocess
 import sys
@@ -249,12 +250,44 @@ VERIFIERS: dict[str, tuple[str, Callable[[LabConfig, Path | None], list[Mileston
 
 
 def list_verifiers() -> int:
-    print("=== مُتحقّقات المشاريع المتاحة (byt3lab verify) ===")
+    print("=== مُتحقّقات المشاريع والتحديات المتاحة (byt3lab verify) ===")
     for name, (desc, _) in VERIFIERS.items():
         print(f"  - {name:<14} {desc}")
-    print("\nللتشغيل: ./byt3lab verify triage")
-    print("(تُضاف مُتحقّقات المراحل 3–7 تدريجياً مع وصولك إليها للحفاظ على بساطة المختبر.)")
+    print("  - challenge      التحقق من الأعلام المستخرجة من المستويات الواقعية (lvl1..lvl5)")
+    print("\nأمثلة:")
+    print("  ./byt3lab verify triage")
+    print("  ./byt3lab verify challenge lvl2 BYT3LAB{...}")
     return 0
+
+
+def verify_challenge_answer(cfg: LabConfig, level: str, answer: str) -> int:
+    manifest = load_samples_manifest(cfg)
+    if not manifest.get("levels"):
+        generate_samples(cfg, force=True)
+        manifest = load_samples_manifest(cfg)
+
+    key = level.strip().lower()
+    if key.isdigit():
+        key = f"lvl{key}"
+    levels = manifest.get("levels", {})
+    if key not in levels:
+        print(f"خطأ: المستوى غير معروف '{level}'. المتاح: {', '.join(levels.keys())}", file=sys.stderr)
+        return 2
+
+    expected_hash = str(levels[key].get("answer_sha256", ""))
+    got_hash = hashlib.sha256(answer.strip().encode("utf-8")).hexdigest()
+    ok = bool(expected_hash and got_hash == expected_hash)
+
+    state = load_state(cfg)
+    solved = state.setdefault("challenges", {})
+    if ok:
+        solved[key] = True
+        save_state(cfg, state)
+        print(f"[PASS] أحسنت! العلم صحيح للمستوى {key} ({levels[key]['title']}).")
+        return 0
+
+    print(f"[FAIL] الإجابة غير مطابقة للمستوى {key}. راجع التلميح عبر: ./byt3lab samples brief {key}")
+    return 1
 
 
 def run_verifier(

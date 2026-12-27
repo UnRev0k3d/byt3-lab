@@ -30,7 +30,7 @@ from core.plugin_engine import (
     scaffold_plugin,
 )
 from core.sample_factory import build_synthetic_elf64, build_synthetic_pe64, generate_samples, load_samples_manifest
-from core.verifiers import verify_triage
+from core.verifiers import verify_challenge_answer, verify_triage
 
 
 class Byt3LabTestSuite(unittest.TestCase):
@@ -281,6 +281,72 @@ class Byt3LabTestSuite(unittest.TestCase):
         passed_checks = verify_triage(self.cfg, target_override=mock_script)
         for c in passed_checks:
             self.assertTrue(c.passed, f"Milestone {c.id} failed on mock solution: {c.detail}")
+
+    def test_realistic_5_levels_no_plaintext_and_behavior(self) -> None:
+        generate_samples(self.cfg, force=True)
+        manifest = load_samples_manifest(self.cfg)
+        samples = manifest["samples"]
+        levels = manifest["levels"]
+        self.assertEqual(set(levels.keys()), {"lvl1", "lvl2", "lvl3", "lvl4", "lvl5"})
+
+        # Verify ZERO plaintext flag leaks in any generated realistic binary or manifest
+        manifest_text = (self.cfg.samples_dir / "manifest.json").read_text(encoding="utf-8")
+        self.assertNotIn("BYT3LAB{lvl", manifest_text)
+
+        for lvl, stem in (
+            ("lvl1", "lvl1_triage"),
+            ("lvl2", "lvl2_config_obf"),
+            ("lvl3", "lvl3_dispatch"),
+            ("lvl4", "lvl4_vault_sim"),
+            ("lvl5", "lvl5_antidebug_vtable"),
+        ):
+            elf_name = f"{stem}_elf64"
+            pe_name = f"{stem}_pe64.exe"
+            if shutil.which("gcc") and shutil.which("g++"):
+                self.assertIn(elf_name, samples)
+                blob = Path(samples[elf_name]["path"]).read_bytes()
+                self.assertNotIn(b"BYT3LAB{", blob, f"Plaintext flag leaked in {elf_name}")
+            if shutil.which("x86_64-w64-mingw32-gcc") and shutil.which("x86_64-w64-mingw32-g++"):
+                self.assertIn(pe_name, samples)
+                blob = Path(samples[pe_name]["path"]).read_bytes()
+                self.assertTrue(blob.startswith(b"MZ"))
+                self.assertNotIn(b"BYT3LAB{", blob, f"Plaintext flag leaked in {pe_name}")
+
+        # Verify Level 4 safe simulation runs in its own /tmp dir & B3TX decryptor recovers exact flag
+        if "lvl4_vault_sim_elf64" in samples:
+            run_copy = self.tmp / "lvl4_exec"
+            shutil.copy2(samples["lvl4_vault_sim_elf64"]["path"], run_copy)
+            os.chmod(run_copy, 0o755)
+            proc = subprocess.run([str(run_copy), "--simulate"], capture_output=True, text=True, check=True)
+            sim_dir_line = next(l for l in proc.stdout.splitlines() if l.startswith("SIMULATION_DIR="))
+            sim_dir = Path(sim_dir_line.split("=", 1)[1].strip())
+            try:
+                self.assertTrue(str(sim_dir).startswith("/tmp/byt3lab_sim_"))
+                enc_file = sim_dir / "vault_03.b3tx"
+                self.assertTrue(enc_file.exists())
+                raw = enc_file.read_bytes()
+                self.assertEqual(raw[:4], b"B3TX")
+                nonce = raw[8:16]
+                ct = raw[20:]
+                # Independent decryptor verification
+                salt = b"B3T3_M4ST3R_S4LT"
+                fkey = bytes(((salt[i] ^ nonce[i & 7]) + (i * 17)) & 0xFF for i in range(16))
+                from core.realistic_samples import _rc4
+                pt = _rc4(fkey, ct).decode("ascii")
+                self.assertIn("BYT3LAB{lvl4_decryptor_success}", pt)
+            finally:
+                shutil.rmtree(sim_dir, ignore_errors=True)
+
+        # Verify Level 5 anti-debug reveals flag normally (not under debugger) & challenge verifier works
+        if "lvl5_antidebug_vtable_elf64" in samples:
+            run5 = self.tmp / "lvl5_exec"
+            shutil.copy2(samples["lvl5_antidebug_vtable_elf64"]["path"], run5)
+            os.chmod(run5, 0o755)
+            p5 = subprocess.run([str(run5), "--reveal"], capture_output=True, text=True, check=True)
+            self.assertIn("[payload] BYT3LAB{lvl5_vtable_unpacked}", p5.stdout)
+
+        self.assertEqual(verify_challenge_answer(self.cfg, "lvl4", "BYT3LAB{lvl4_decryptor_success}"), 0)
+        self.assertEqual(verify_challenge_answer(self.cfg, "lvl4", "WRONG"), 1)
 
 
 if __name__ == "__main__":
