@@ -1,4 +1,4 @@
-"""Read-only progress reader for the Obsidian my-vault vault."""
+"""Read-only progress reader for an Obsidian vault."""
 
 from __future__ import annotations
 

@@ -38,7 +38,7 @@ ln -sf "$(pwd)/byt3lab" ~/.local/bin/byt3lab
 2. أو إنشاء ملف محلي غير متتبع: `byt3lab.local.json`:
    ```json
    {
-     "vault_path": "~/my-vault/my-vault"
+     "vault_path": "~/my-vault"
    }
    ```
 

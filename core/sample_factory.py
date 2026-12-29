@@ -610,7 +610,11 @@ def load_samples_manifest(cfg: LabConfig) -> dict[str, Any]:
     manifest_path = cfg.samples_dir / "manifest.json"
     if not manifest_path.exists():
         return {}
-    return json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    # The folder may have been copied from the computer that built it (Linux to the Windows VM)
+    for name, meta in manifest.get("samples", {}).items():
+        meta["path"] = str(cfg.samples_dir / name)
+    return manifest
 
 
 def list_samples(cfg: LabConfig) -> int:

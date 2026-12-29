@@ -1,4 +1,4 @@
-"""Flexible behavioral verifier registry for my-vault projects."""
+"""Flexible behavioral verifier registry for the learner's own projects."""
 
 from __future__ import annotations
 

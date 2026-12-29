@@ -15,7 +15,7 @@ def build_parser() -> argparse.ArgumentParser:
         description="byt3-lab: مختبر عملي محمول ومنصة أدوات متعددة اللغات لتعلم تحليل البرمجيات الخبيثة.",
     )
     parser.add_argument("--version", action="version", version=f"byt3-lab {__version__}")
-    parser.add_argument("--vault", default=None, help="تحديد مسار خزنة my-vault لهذا التشغيل")
+    parser.add_argument("--vault", default=None, help="تحديد مسار خزنة Obsidian لهذا التشغيل")
     parser.add_argument("--timeout", type=int, default=None, help="مهلة تشغيل الإضافات بالثواني")
 
     sub = parser.add_subparsers(dest="command", required=False)
