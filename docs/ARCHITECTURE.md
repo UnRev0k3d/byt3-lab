@@ -21,6 +21,13 @@ flowchart TD
     AN --> REP["Report Aggregator -> JSON / Obsidian Markdown"]
     SMP --> VER
     SMP --> AN
+    SMP --> BLD["Builders (core/buildkit.py + realistic_samples.py + dynamic_samples.py + samples/src)"]
+    CLI --> CAS["Case Files (core/casebook.py)"]
+    CLI --> RUL["Rule Test (core/rules.py)"]
+    CLI --> ANL["Analyst Reports: case new / check (core/analyst.py)"]
+    SMP --> CAS
+    SMP --> RUL
+    ANL --> MD["reports/*.md (ignored by Git)"]
 ```
 
 ---
@@ -63,3 +70,15 @@ flowchart TD
 ### 6. التوافق مع خزنة Obsidian
 - `core/vault.py` يقرأ ملفات Markdown في `my-vault` **للقراءة فقط** (`read-only`)؛ لا يعدّل ملفات خزنتك تلقائياً حتى لا يتعارض مع Sync Engine أو Obsidian.
 - عند غياب الخزنة (مثلاً على جهاز أو توزيعة أخرى لم تنسخ إليها الخزنة بعد)، يعمل المختبر بالكامل دون أي أخطاء.
+
+### 7. العينات والقضايا (Case Files)
+- كود البرامج في `samples/src/`؛ و`core/buildkit.py` يترجمها مع `params.h` عشوائي لكل build، فالأسماء والمفاتيح والمؤشرات لا توجد داخل المستودع.
+- `core/casebook.py` لا يكتب الإجابة كنص في الـ manifest: لكل سؤال hash بملح للتحقق ونسخة مخلوطة للشرح. الغرض منع الحرق بالصدفة، وليس حماية أمنية.
+- التقدم مرتبط بـ `build_id`: إعادة التوليد تبدأ من الصفر. و`verify challenge` يستخدم سؤال `flag` نفسه.
+- `core/rules.py` يمسح علامة التدريب قبل المطابقة حتى لا تكشف القاعدة المختبر بدل السلوك.
+
+### 8. تقرير المحلل (`case new` / `case check`)
+- `case new` يفتح الملف للقراءة فقط (ملف عادي، حتى 256 MB)، ولا يشغّله ولا ينسخه. قراءة جدول الأقسام (PE32 / PE32+ / ELF32 / ELF64) تفحص الحدود ولا تنهار على ملف مقطوع.
+- النص القادم من الملف (اسمه وأسماء الأقسام) يُنظَّف قبل وضعه في Markdown.
+- مسار الملف يُحفظ في التقرير بصيغة `~/...` ليعيد `case check` حساب الـ hash دون ظهور اسم المستخدم.
+- `case check` يفحص البنية فقط: الأقسام، أعمدة الدليل، الـ defanging، والـ hash. لا يحكم على صحة المحتوى.

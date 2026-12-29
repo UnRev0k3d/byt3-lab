@@ -1,79 +1,80 @@
 # byt3-lab
 
-**مختبر عملي محمول ومنصّة قابلة للتوسيع لتعلّم تحليل البرمجيات الخبيثة (Malware Analysis) وبناء أدواتك الخاصة عبر لغات متعددة.**
+English | [العربية](README.ar.md)
+
+A malware analysis training lab for beginners. You take a program you know nothing about, find out what it does, answer questions that get harder as you go, and write your report.
+
+The programs are written for learning and are harmless, so you practise an analyst's steps without starting on real malware.
+
+> [!NOTE]
+> The lab's menus, questions and hints are currently in Arabic. Commands, options and answers are in English.
+
+## Who is it for?
+- You started *Practical Malware Analysis* and want practice between chapters.
+- You know the names of tools such as Ghidra and Wireshark, but not when to use each one.
+- You follow tutorials well, then get stuck in front of the first file on your own.
+
+Basic C and command-line knowledge helps. You need no reverse engineering experience, and you will learn to read assembly gradually.
+
+## What will you learn?
+
+| Exercise | The question you answer | Skill | PMA chapters |
+|---|---|---|---|
+| `lvl1` | What can I learn about a file before running it? | Triage, strings, decoding XOR | 1, 6 |
+| `u1` to `u5` | Is this program suspicious or ordinary? What is my evidence? | The full analyst cycle on unknown programs | 1, 3, 7, 14 |
+| `lvl2` | Where does the program hide its configuration? | Recognising encryption, extracting configuration | 13 |
+| `lvl3` | How does it hide the functions it uses? | API hashing, following tangled code | 7, 19 |
+| `lvl4` | How do I recover encrypted files? | Understanding the algorithm, writing a decryptor | 3, 13 |
+| `lvl5` | Why does it behave differently under a debugger? | Anti-debugging, reading C++ | 16, 20 |
+
+Along the way you write and test a detection rule, and a report in which every claim has evidence.
+
+## Why might it help?
+- **You do not stay stuck:** every question has gradual hints, then an explained solution if you need it.
+- **Guessing is not enough:** some of the unknown programs are perfectly ordinary, and you have to prove your verdict.
+- **You can repeat it:** each build changes the answers and values, so a memorised solution does not work.
+- **You see real effects:** some programs create files, write to the registry and send traffic to the lab server, so you can try Process Monitor, Regshot and Wireshark on something you know is safe.
+- **It grows with you:** write your own tools in Python, C, Rust and others and run them from inside it, and use the report template with files from elsewhere.
+
+## Start now
+On Linux, with Python 3.10 or later, gcc, g++ and mingw-w64:
+```bash
+./byt3lab samples build     # builds the training programs on your computer
+./byt3lab case show lvl1    # the first task and its questions
+./byt3lab case hint lvl1 QUESTION
+./byt3lab case answer lvl1 QUESTION ANSWER
+```
+Or run `./byt3lab` alone to open the menu. On Windows use `byt3lab.cmd`. Build the programs on Linux first and copy the folder, because the compilers are not available on Windows.
+
+Suggested order: `lvl1`, then `u1` to `u5`, then `lvl2` to `lvl5`.
 
 > [!IMPORTANT]
-> صُمّم `byt3-lab` ليكون **الذراع التطبيقية** لمسار `my-vault` في Obsidian، لا بديلاً عنه:
-> الملاحظات والروابط والشرح تبقى في Obsidian، بينما يوفر `byt3-lab` بيئة التطبيق، توليد العينات الآمنة، التحقق من معايير العبور، ومحرك إضافات يدمج كل أداة تبنيها بنفسك في Python وC وC++ وAssembly وRust وPascal.
+> Do not open `samples/src/` before solving: the code there reveals the solution. Run the EXE files inside an isolated virtual machine. They are harmless, but this is the habit that will protect you later.
 
----
+## How does it differ from other resources?
+These go deeper. `byt3-lab` is a step before them, not a replacement.
 
-## لماذا `byt3-lab`؟
+| Resource | What it offers | When to move on to it |
+|---|---|---|
+| [PMA labs](https://github.com/mikesiko/PracticalMalwareAnalysis-Labs) | The book's files, which contain malicious code, with detailed solutions in the book | After `u1` to `u5` |
+| [RPISEC Malware](https://github.com/RPISEC/Malware) | A full university course, with mostly malicious samples | Once you are comfortable with assembly |
 
-1. **كل مشروع تتعلمه يتحوّل إلى أداة حقيقية:** بدلاً من كتابة تمارين ورميها، كل مشروع في خطتك يركب كإضافة (`plugin`) داخل `byt3-lab` لتبني مع الوقت ترسانتك الشخصية في تحليل البرمجيات الخبيثة.
-2. **نفس الكود بوضعي تشغيل (Native + Container اختياري):**
-   - يعمل **مباشرةً (Native)** على أي توزيعة لينكس أو ويندوز بدون تبعيات خارجية (نواة Python القياسية فقط).
-   - يتضمن ملفات **كونتينر اختيارية** (`Containerfile` و`distrobox.ini` و`scripts/container.sh`) إذا انتقلت لتوزيعة أخرى وأردت بيئة جاهزة معزولة للمترجمات.
-3. **دعم تعدد اللغات عبر عقد بسيط:** أي أداة تكتبها بأي لغة (محلل ملفات `analyzer` أو أداة نظام تفاعلية `tool`) تتكامل عبر `plugin.json` + JSON على `stdout`، وتُشغّل في عملية فرعية معزولة (`subprocess`) بـ `timeout`.
-4. **عينات اختبارية آمنة وتالفة عمداً:** يولّد ملفات ELF وPE صالحة ومشفّرة بـ XOR وعالية الإنتروبيا وملفات تالفة الترويسة لتختبر متانة أدواتك دون لمس أي عينة خبيثة.
+What this lab adds: harmless programs, immediate checking, hints, answers that change, and a check that your report is complete.
 
----
+## What it does not cover
+- The programs are readable on purpose. Real samples are often packed and hide more.
+- No process injection, drivers, Office files or .NET.
+- `case check` tells you whether the report is complete, not whether your conclusion is right.
 
-## خريطة المجلدات
+Finishing it means you know the tools and the steps. It does not mean you are ready for a real sample alone.
 
-```text
-byt3-lab/
-├── byt3lab                  # مشغّل لينكس/ماك (Native)
-├── byt3lab.cmd              # مشغّل ويندوز
-├── byt3lab.py               # نقطة الدخول الأساسية (Python 3.10+)
-├── byt3lab.json             # إعدادات محمولة (تقبل byt3lab.local.json و BYT3LAB_VAULT)
-├── Containerfile            # صورة كونتينر اختيارية (Podman / Docker)
-├── distrobox.ini            # بيئة جاهزة للنقل بين توزيعات لينكس
-├── core/                    # نواة المختبر (صغيرة ومقروءة بلا مكتبات خارجية)
-├── plugins/                 # إضافاتك وأدواتك المستقلة والمكتملة
-├── workspace/               # مشاريعك قيد البناء حسب مراحل التعلم
-├── samples/                 # مولّد ومخرجات العينات الاختبارية الآمنة
-├── drills/                  # ملفات JSON لتمارين "توقّع ← شغّل ← قارن"
-├── scripts/                 # سكربتات الإعداد Native و Container
-├── tests/                   # اختبارات ذاتية للمختبر نفسه
-└── docs/                    # الخطة والتصميم ومواصفة الإضافات ودليل الأمان
-```
+## Documentation
+- [Usage reference](docs/USAGE.md): commands, detection rules, reports and components
+- In Arabic: [safety and portability](docs/PORTABILITY_AND_SAFETY.md), [writing your own tool](docs/PLUGIN_SPEC.md), [design](docs/ARCHITECTURE.md), [plan](docs/PLAN.md)
 
----
+## Related projects
+The lab works alone. For dynamic analysis in a complete environment:
+- [byt3-vm](https://github.com/UnRev0k3d/byt3-vm): builds the Windows analysis machine, with a guide to the whole lab.
+- [byt3-control](https://github.com/UnRev0k3d/byt3-control): a Debian machine that plays the internet and records the traffic.
 
-## الأوامر الأساسية
-
-| الأمر | الوظيفة |
-|---|---|
-| `./byt3lab` | فتح القائمة التفاعلية مباشرةً بدون الحاجة لحفظ الأوامر |
-| `./byt3lab doctor` | فحص المترجمات والأدوات المثبتة على جهازك حسب المراحل |
-| `./byt3lab status` | قراءة تقدمك من خزنة `my-vault` + حالة التمارين والتحقق |
-| `./byt3lab samples build --force` | توليد عينات ELF64 وPE64 الواقعية (5 مستويات) والعينات التالفة |
-| `./byt3lab samples brief` | عرض مهام المستويات الواقعية (1–5) وأدواتها دون حرق الحلول |
-| `./byt3lab drill --stage 1` | تمارين سريعة بنمط "توقّع ← شغّل ← قارن" |
-| `./byt3lab verify triage` | التحقق التلقائي من مشروع المرحلة 1 (`م1` إلى `م6`) |
-| `./byt3lab verify challenge lvl2 <flag>` | التحقق من العلم الذي استخرجته من أحد المستويات الواقعية |
-| `./byt3lab analyze <file>` | تشغيل كل المحللات المفعّلة (`analyzer`) وتوحيد النتائج |
-| `./byt3lab analyze <file> --obsidian-report out.md` | تصدير تقرير مطابق لقالب `05 - قالب تحليل عينة.md` |
-| `./byt3lab run <tool> [args...]` | تشغيل أداة تفاعلية/نظام (`tool`) من إضافاتك |
-| `./byt3lab plugins list` | عرض الإضافات المكتشفة وحالتها (`enabled` / `disabled`) |
-| `./byt3lab plugins enable <name>` | تفعيل إضافة (مثل ترقية مشروع من `workspace/` إلى أداة فعلية) |
-| `./byt3lab new-plugin <name> --lang <lang>` | إنشاء قالب إضافة جديد بـ `python/c/cpp/rust/asm/pascal` |
-
----
-
-## التوثيق التفصيلي
-
-- [الخطة الهندسية وخارطة التنفيذ](docs/PLAN.md)
-- [التصميم المعماري الداخلي](docs/ARCHITECTURE.md)
-- [مواصفة الإضافات وبناء أدواتك الخاصة](docs/PLUGIN_SPEC.md)
-- [دليل النقل بين التوزيعات والمنصات وقواعد الأمان](docs/PORTABILITY_AND_SAFETY.md)
-
----
-
-## القاعدة الأمنية غير القابلة للاستثناء
-
-> [!CAUTION]
-> - المراحل **1 إلى 7** في هذا المستودع تعمل حصراً على **برامج تكتبها أنت أو عينات اختبارية آمنة يولّدها المختبر**.
-> - **الحاويات (Docker / Podman / Distrobox) ليست عازلاً أمنياً للبرمجيات الخبيثة الحقيقية** لأنها تشارك نواة النظام (Kernel).
-> - عند الوصول إلى **المرحلة 8 (عينات خبيثة حقيقية)**، يُنسخ `byt3-lab` داخل آلات افتراضية معزولة شبكياً (`FLARE-VM` + `REMnux`)، ولا تُحفظ أي عينة حقيقية داخل Git أو داخل خزنة Obsidian إطلاقاً.
+License: MIT.

@@ -54,6 +54,39 @@ def build_parser() -> argparse.ArgumentParser:
     p_ver.add_argument("--target", default=None, help="مسار مخصص للسكربت/الأداة المراد اختبارها")
     p_ver.add_argument("--json", action="store_true", help="إخراج نتائج التحقق بصيغة JSON")
 
+    # case: graded analyst exercises
+    p_case = sub.add_parser("case", help="قضايا تحليل بأسئلة متدرجة وتلميحات وتقرير")
+    case_sub = p_case.add_subparsers(dest="case_action", required=False)
+    case_sub.add_parser("list", help="عرض القضايا والدرجة")
+    for action, text in (
+        ("show", "عرض مهمة القضية وأسئلتها"),
+        ("answer", "إجابة سؤال: case answer <id> <question> <answer>"),
+        ("hint", "تلميح: case hint <id> <question>"),
+        ("explain", "إظهار الحل صراحةً: case explain <id> [question]"),
+        ("report", "إنشاء قالب تقرير قصير للقضية"),
+    ):
+        p_action = case_sub.add_parser(action, help=text)
+        p_action.add_argument("case_id")
+        if action in ("answer", "hint"):
+            p_action.add_argument("question")
+        if action == "answer":
+            p_action.add_argument("answer", nargs="+")
+        if action == "explain":
+            p_action.add_argument("question", nargs="?", default=None)
+
+    p_new_case = case_sub.add_parser("new", help="تقرير جديد لملف تحضره أنت (يُقرأ فقط ولا يُشغّل)")
+    p_new_case.add_argument("file", help="مسار الملف، مثلاً ملف من PMA labs داخل الـ VM")
+    p_check = case_sub.add_parser("check", help="ما الناقص في تقرير 'case new' (الشكل فقط)")
+    p_check.add_argument("report", help="مسار تقرير Markdown")
+    p_check.add_argument("--file", default=None, help="مسار الملف المحلَّل إذا نقلته من مكانه")
+
+    # rule: detection rules
+    p_rule = sub.add_parser("rule", help="اختبار قاعدة كشف على العينات والبرامج السليمة")
+    rule_sub = p_rule.add_subparsers(dest="rule_action", required=True)
+    p_rule_test = rule_sub.add_parser("test", help="اختبار ملف قاعدة (صيغة بسيطة أو .yar)")
+    p_rule_test.add_argument("rule_file")
+    p_rule_test.add_argument("--case", default=None, help="القضية التي يجب أن تكتشفها القاعدة")
+
     # analyze
     p_an = sub.add_parser("analyze", help="تشغيل المحللات المفعّلة (analyzer) على ملف مستهدف")
     p_an.add_argument("target", help="مسار الملف المراد تحليله (قراءة فقط)")
@@ -147,6 +180,32 @@ def main(argv: list[str] | None = None) -> int:
             return verify_challenge_answer(cfg, args.extra[0], " ".join(args.extra[1:]))
         target = Path(args.target).expanduser() if args.target else None
         return run_verifier(cfg, args.project, target_override=target, as_json=args.json)
+
+    if args.command == "case":
+        from core import casebook
+        action = args.case_action or "list"
+        if action == "new":
+            from core.analyst import new_case
+            return new_case(cfg, Path(args.file).expanduser())
+        if action == "check":
+            from core.analyst import check_case
+            override = Path(args.file).expanduser() if args.file else None
+            return check_case(Path(args.report).expanduser(), file_override=override)
+        if action == "list":
+            return casebook.list_cases(cfg)
+        if action == "show":
+            return casebook.show_case(cfg, args.case_id)
+        if action == "answer":
+            return casebook.answer_case(cfg, args.case_id, args.question, " ".join(args.answer))
+        if action == "hint":
+            return casebook.hint_case(cfg, args.case_id, args.question)
+        if action == "explain":
+            return casebook.explain_case(cfg, args.case_id, args.question)
+        return casebook.report_case(cfg, args.case_id)
+
+    if args.command == "rule":
+        from core.rules import test_rule
+        return test_rule(cfg, Path(args.rule_file).expanduser(), case_id=args.case)
 
     if args.command == "analyze":
         from core.plugin_engine import run_analyze

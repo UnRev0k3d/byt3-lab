@@ -31,6 +31,14 @@
 4. [x] **التمارين ومُتحقّق المرحلة 1 (`drills/stage1_2.json`, `core/drills.py`, `core/verifiers.py`, `workspace/stage1_triage/`)**
 5. [x] **النقل والاختبارات (`scripts/setup-native.sh`, `Containerfile`, `distrobox.ini`, `scripts/container.sh`, `byt3lab.cmd`, `tests/test_byt3lab.py`)**
 
+### قضايا التحليل وتقرير المحلل (منجزة)
+- [x] قضايا `lvl1`..`lvl5` و`u1`..`u5` بأسئلة متدرجة (`core/casebook.py`, `samples/src/`)
+- [x] اختبار قواعد الكشف (`core/rules.py`)
+- [x] تقرير لملف يحضره المتعلم وفحص الناقص فيه (`core/analyst.py`)
+
+> [!note] إن كنت تعمل على مشروع المرحلة 1 (`م2`–`م4`)
+> `core/analyst.py` يحتوي قارئ جدول أقسام ELF وPE. لا تفتحه قبل أن تكتب قارئك.
+
 ---
 
 ### المراحل 2 إلى 7 — التوسع التدريجي مع خطة `my-vault`

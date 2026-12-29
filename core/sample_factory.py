@@ -11,6 +11,7 @@ import json
 import math
 import os
 import random
+import secrets
 import shutil
 import struct
 import subprocess
@@ -19,7 +20,9 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
+from core.casebook import seal_case
 from core.config import LabConfig
+from core.dynamic_samples import build_dynamic_suite
 from core.realistic_samples import build_realistic_suite
 
 
@@ -397,6 +400,7 @@ def _try_compile_hello(compiler_path: str, flags: list[str], out_name: str = "he
         "#define KEY 0x5A\n"
         "static int twice(int x) { return x * 2; }\n"
         "int main(void) {\n"
+        '    puts("byt3-lab training sample");\n'
         '    printf("byt3-lab safe hello key=%d twice=%d\\n", KEY, twice(21));\n'
         "    return 0;\n"
         "}\n"
@@ -416,10 +420,11 @@ def _try_compile_hello(compiler_path: str, flags: list[str], out_name: str = "he
         return out_file.read_bytes()
 
 
-def generate_samples(cfg: LabConfig, force: bool = False) -> int:
+def generate_samples(cfg: LabConfig, force: bool = False, suite: bool = True) -> int:
+    """Build the samples. suite=False builds only the parser fixtures (no exercises)."""
     out_dir = cfg.samples_dir
     manifest_path = out_dir / "manifest.json"
-    if manifest_path.exists() and not force:
+    if manifest_path.exists() and not force and load_samples_manifest(cfg).get("cases") is not None:
         print(f"العينات موجودة مسبقاً في: {out_dir}")
         print("استخدم --force لإعادة التوليد، أو ./byt3lab samples list لعرضها.")
         return 0
@@ -451,6 +456,8 @@ def generate_samples(cfg: LabConfig, force: bool = False) -> int:
             {
                 **_parse_basic_elf64_meta(hello_blob),
                 "source": "gcc -g -O0",
+                "program": True,
+                "clean": True,
                 "description": "ملف ELF64 مترجم فعلياً مع رموز التنقيح (-g) لمقارنته بـ readelf",
                 "corrupted": False,
             },
@@ -472,6 +479,8 @@ def generate_samples(cfg: LabConfig, force: bool = False) -> int:
             {
                 **_parse_basic_elf64_meta(stripped_blob),
                 "source": "gcc -O2 -s",
+                "program": True,
+                "clean": True,
                 "description": "نفس البرنامج بعد التحسين والتجريد (-O2 -s) لدرس المترجم",
                 "corrupted": False,
             },
@@ -517,6 +526,8 @@ def generate_samples(cfg: LabConfig, force: bool = False) -> int:
             {
                 **_parse_basic_pe64_meta(pe_hello_blob),
                 "source": "x86_64-w64-mingw32-gcc -O2",
+                "program": True,
+                "clean": True,
                 "description": "ملف PE32+ (ويندوز 64-bit) مترجم فعلياً بـ mingw-w64 مع استيرادات DLL حقيقية",
                 "corrupted": False,
             },
@@ -571,21 +582,27 @@ def generate_samples(cfg: LabConfig, force: bool = False) -> int:
         },
     )
 
-    # 9. 5-Level Realistic Malware-Analysis Suite (ELF64 + PE64 stripped)
-    realistic_artifacts, realistic_levels = build_realistic_suite()
-    for fname, blob, info in realistic_artifacts:
+    # 9. Levels 1-5 (ELF64 + PE64) and 10. unknown PE64 samples; answers are random per build.
+    level_artifacts, level_briefs, level_cases = build_realistic_suite() if suite else ([], {}, [])
+    unknown_artifacts, unknown_cases = build_dynamic_suite() if suite else ([], [])
+    for fname, blob, info in [*level_artifacts, *unknown_artifacts]:
         extra_meta = (
             _parse_basic_elf64_meta(blob)
             if info["kind"] == "ELF64"
             else _parse_basic_pe64_meta(blob)
         )
         write_sample(fname, blob, {**extra_meta, **info})
-    manifest["levels"] = realistic_levels
+    manifest["levels"] = level_briefs
+    manifest["cases"] = {case.cid: seal_case(case) for case in [*level_cases, *unknown_cases]}
+    manifest["build_id"] = secrets.token_hex(8)
 
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"تم توليد {len(manifest['samples'])} عينة اختبارية آمنة (منها 5 مستويات واقعية ELF64/PE64) في: {out_dir}")
+    print(f"تم توليد {len(manifest['samples'])} ملف تدريب آمن و {len(manifest['cases'])} قضية في: {out_dir}")
     for fname, meta in manifest["samples"].items():
         print(f"  - {fname:<32} ({meta['size']:>7} bytes) [{meta['kind']}] — {meta['description']}")
+    if suite and not unknown_cases:
+        print("تنبيه: mingw-w64 غير متاح، فلم تُبن العينات المجهولة (PE64).")
+    print("الإجابات جديدة مع كل build. ابدأ بـ: ./byt3lab case list")
     return 0
 
 
@@ -644,6 +661,7 @@ def show_brief(cfg: LabConfig, level: str | None = None) -> int:
         print(f"  المهمة  : {item['mission']}")
         print(f"  المطلوب : {item['answer_hint']}")
         print(f"  ملاحظة  : {item['runnable_note']}")
+        print(f"  الأسئلة : ./byt3lab case show {item['level']}")
         print(f"  للتحقق  : ./byt3lab verify challenge {item['level']} <YOUR_FLAG>")
     return 0
 

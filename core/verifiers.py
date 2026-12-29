@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 import subprocess
 import sys
@@ -10,6 +9,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Callable
 
+from core.casebook import answer_case
 from core.config import LabConfig, load_state, save_state
 from core.sample_factory import generate_samples, load_samples_manifest
 
@@ -261,33 +261,21 @@ def list_verifiers() -> int:
 
 
 def verify_challenge_answer(cfg: LabConfig, level: str, answer: str) -> int:
+    """Check the flag question of a level case (kept for the older command)."""
     manifest = load_samples_manifest(cfg)
-    if not manifest.get("levels"):
+    if not manifest.get("cases"):
         generate_samples(cfg, force=True)
         manifest = load_samples_manifest(cfg)
 
     key = level.strip().lower()
     if key.isdigit():
         key = f"lvl{key}"
-    levels = manifest.get("levels", {})
-    if key not in levels:
-        print(f"خطأ: المستوى غير معروف '{level}'. المتاح: {', '.join(levels.keys())}", file=sys.stderr)
+    case = manifest.get("cases", {}).get(key)
+    if not case or not any(q["id"] == "flag" for q in case["questions"]):
+        available = ", ".join(manifest.get("levels", {}).keys())
+        print(f"خطأ: المستوى غير معروف '{level}'. المتاح: {available}", file=sys.stderr)
         return 2
-
-    expected_hash = str(levels[key].get("answer_sha256", ""))
-    got_hash = hashlib.sha256(answer.strip().encode("utf-8")).hexdigest()
-    ok = bool(expected_hash and got_hash == expected_hash)
-
-    state = load_state(cfg)
-    solved = state.setdefault("challenges", {})
-    if ok:
-        solved[key] = True
-        save_state(cfg, state)
-        print(f"[PASS] أحسنت! العلم صحيح للمستوى {key} ({levels[key]['title']}).")
-        return 0
-
-    print(f"[FAIL] الإجابة غير مطابقة للمستوى {key}. راجع التلميح عبر: ./byt3lab samples brief {key}")
-    return 1
+    return answer_case(cfg, key, "flag", answer)
 
 
 def run_verifier(

@@ -24,6 +24,73 @@ def _pause() -> None:
         print()
 
 
+def _path_prompt(msg: str) -> Path | None:
+    """A typed or dragged-in path (quotes removed); None means go back."""
+    text = _prompt(msg).strip("'\" ")
+    return Path(text).expanduser() if text and text != "0" else None
+
+
+def _ask(msg: str) -> str:
+    text = _prompt(msg)
+    return "" if text == "0" else text
+
+
+def _case_menu(cfg: LabConfig) -> None:
+    from core import casebook
+    from core.analyst import check_case, new_case
+
+    while True:
+        print("\n--- القضايا والتقارير (case) ---")
+        print("  1) قائمة القضايا والدرجة        (case list)")
+        print("  2) عرض مهمة قضية وأسئلتها       (case show)")
+        print("  3) الإجابة على سؤال             (case answer)")
+        print("  4) تلميح                        (case hint)")
+        print("  5) إظهار الحل (يحرقه)           (case explain)")
+        print("  6) قالب تقرير لقضية             (case report)")
+        print("  7) تقرير جديد لملف تحضره        (case new)")
+        print("  8) فحص النقص في تقريرك          (case check)")
+        print("  0) رجوع")
+        choice = _prompt("اختر [0-8] > ")
+        print()
+        if choice in ("0", "q", ""):
+            return
+        if choice == "1":
+            casebook.list_cases(cfg)
+        elif choice in ("2", "3", "4", "5", "6"):
+            cid = _ask("اسم القضية (مثل lvl1 أو u1) > ")
+            if not cid:
+                continue
+            if choice == "2":
+                casebook.show_case(cfg, cid)
+            elif choice == "6":
+                casebook.report_case(cfg, cid)
+            elif choice == "5":
+                qid = _ask("اسم السؤال (أو Enter لكل الأسئلة) > ")
+                if _ask("هذا يحرق الحل. متأكد؟ (y/N) > ").lower() in ("y", "yes", "نعم"):
+                    casebook.explain_case(cfg, cid, qid or None)
+            else:
+                qid = _ask("اسم السؤال > ")
+                if not qid:
+                    continue
+                if choice == "4":
+                    casebook.hint_case(cfg, cid, qid)
+                    continue
+                answer = _ask("إجابتك > ")
+                if answer:
+                    casebook.answer_case(cfg, cid, qid, answer)
+        elif choice == "7":
+            target = _path_prompt("مسار الملف (يُقرأ فقط ولا يُشغّل) > ")
+            if target:
+                new_case(cfg, target)
+        elif choice == "8":
+            report = _path_prompt("مسار التقرير > ")
+            if report:
+                override = _path_prompt("مسار الملف المحلَّل (Enter إذا لم تنقله) > ")
+                check_case(report, file_override=override)
+        else:
+            print("خيار غير معروف؛ اختر من 0 إلى 8.")
+
+
 def run_interactive_menu(cfg: LabConfig) -> int:
     if not sys.stdin.isatty():
         print(f"byt3-lab {__version__} — استخدم ./byt3lab --help لعرض الأوامر، أو شغّله من طرفية تفاعلية لفتح القائمة.")
@@ -42,17 +109,28 @@ def run_interactive_menu(cfg: LabConfig) -> int:
         print("  7) تمارين الفهم التفاعلية            (drill)")
         print("  8) التحقق من مشروع أو تحدّي          (verify)")
         print("  9) إدارة الإضافات أو إنشاء إضافة     (plugins / new-plugin)")
+        print("  c) القضايا وتقارير المحلل            (case)")
+        print("  r) اختبار قاعدة كشف                  (rule test)")
         print("  0) خروج")
         print("-" * 64)
 
-        choice = _prompt("اختر رقماً [0-9] > ")
+        choice = _prompt("اختر [0-9 أو c أو r] > ")
         print()
 
         if choice in ("0", "q", "quit", "exit"):
             print("إلى اللقاء — وتذكّر: توقّع، ثم شغّل، ثم قارن.")
             return 0
 
-        if choice == "1":
+        if choice.lower() == "c":
+            _case_menu(cfg)
+        elif choice.lower() == "r":
+            from core.rules import test_rule
+            rule = _path_prompt("مسار ملف القاعدة > ")
+            if rule:
+                case_id = _ask("القضية التي يجب أن تكتشفها (أو Enter بدون) > ")
+                test_rule(cfg, rule, case_id=case_id or None)
+            _pause()
+        elif choice == "1":
             from core.doctor import render_doctor_report
             render_doctor_report(cfg)
             _pause()
@@ -61,8 +139,13 @@ def run_interactive_menu(cfg: LabConfig) -> int:
             render_status(cfg)
             _pause()
         elif choice == "3":
-            from core.sample_factory import generate_samples
-            generate_samples(cfg, force=True)
+            from core.sample_factory import generate_samples, load_samples_manifest
+            rebuild = True
+            if load_samples_manifest(cfg).get("cases"):
+                print("إعادة التوليد تغيّر كل الإجابات وتصفّر تقدمك في القضايا.")
+                rebuild = _ask("متأكد؟ (y/N) > ").lower() in ("y", "yes", "نعم")
+            if rebuild:
+                generate_samples(cfg, force=True)
             _pause()
         elif choice == "4":
             from core.sample_factory import list_samples
@@ -111,4 +194,4 @@ def run_interactive_menu(cfg: LabConfig) -> int:
                 scaffold_plugin(cfg, name=name, lang=lang, role=role)
             _pause()
         else:
-            print("خيار غير معروف؛ اختر رقماً من 0 إلى 9.")
+            print("خيار غير معروف؛ اختر من 0 إلى 9 أو c أو r.")

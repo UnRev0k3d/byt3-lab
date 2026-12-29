@@ -124,6 +124,13 @@ def render_status(cfg: LabConfig, as_json: bool = False) -> int:
     verifs = state.get("verifications", {})
     print("\n--- حالة المختبر المحلي ---")
     print(f"تمارين الفهم (drills): {drills.get('correct', 0)}/{drills.get('attempted', 0)} صحيحة")
+    from core.casebook import score
+    from core.sample_factory import load_samples_manifest
+
+    manifest = load_samples_manifest(cfg)
+    if manifest.get("cases"):
+        solved, clean, total = score(manifest, state)
+        print(f"قضايا التحليل (case)  : {solved}/{total} محلولة، {clean} بدون تلميحات")
     if verifs:
         for proj, info in verifs.items():
             print(f"التحقق [{proj}]: {info.get('passed', 0)}/{info.get('total', 0)} مراحل ناجحة")
