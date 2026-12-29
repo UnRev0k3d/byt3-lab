@@ -9,6 +9,8 @@ The programs are written for learning and are harmless, so you practise an analy
 > [!NOTE]
 > The lab's menus, questions and hints are currently in Arabic. Commands, options and answers are in English.
 
+<p align="center"><img src="docs/images/preview.png" alt="The questions of case lvl1 (the interface is in Arabic)" width="640"></p>
+
 ## Who is it for?
 - You started the book *Practical Malware Analysis* (PMA) and want practice between chapters.
 - You know the names of tools such as Ghidra and Wireshark, but not when to use each one.
